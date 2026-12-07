@@ -134,5 +134,12 @@
     "drivePedidos": "13hcwp6g0MQFKv0t2kpOOoK2bdt7Wxqrk",
     "driveProcessados": "1pnEbbTTBtVxHTlcXjK31NVvRuNW9vSrG",
     "nota": "Pedidos do celular chegam nesta pasta do Google Drive; o PC devolve pelo OneDrive (out/_entregas)."
+  },
+  "destaque": {
+    "x": "0.06em",
+    "altura": "0.88em",
+    "desce": "0.05em",
+    "raio": "3px",
+    "nota": "Faixa de marcação atrás da palavra. altura e desce são em em, então acompanham o tamanho da letra: altura menor deixa a faixa mais fina; desce positivo empurra para baixo."
   }
 }

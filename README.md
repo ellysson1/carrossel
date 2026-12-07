@@ -315,6 +315,25 @@ As duas etapas ficam em cartões diferentes, de propósito:
 | **2 · Revisar** | texto, voz da marca e **as imagens de fundo** |
 | **3 · Publicar** | **os slides**: gerar os PNG, baixar, copiar a legenda |
 
+## O destaque amarelo
+
+`**palavra**` pinta uma faixa de marca-texto atrás da palavra — faixa, não caixa.
+Pintar o fundo de um trecho `inline` cobriria a caixa da fonte inteira (1,21em de altura
+na Nunito), e numa capa de 92px isso vira um bloco.
+
+Os quatro valores ficam em `brand/brand.json`, em `destaque`, e valem para a CLI, o app
+local e a página publicada:
+
+| Valor | O que faz |
+|---|---|
+| `altura` | espessura da faixa, em em — menor deixa mais fina |
+| `desce` | empurra a faixa para baixo; negativo sobe |
+| `x` | folga lateral |
+| `raio` | arredondamento dos cantos |
+
+Tudo em `em`, então a faixa acompanha o tamanho da letra: fica igual na capa de 92px e
+no bullet de 28px.
+
 ## A sua marca na capa
 
 Deixe o arquivo do logo na raiz do projeto com o nome **`Logo.png`** (ou `logo.png`,

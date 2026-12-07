@@ -13,6 +13,11 @@
   --branco: #FFFFFF;
   --tinta-clara: #2A1F00;
 
+  --hl-x: 0.06em;       /* folga lateral do destaque */
+  --hl-altura: 0.88em;  /* altura da faixa de marcação */
+  --hl-desce: 0.05em;   /* quanto a faixa desce em relação ao centro */
+  --hl-raio: 3px;
+
   --trilho: rgba(255, 255, 255, 0.14);
   --preenche: rgba(255, 255, 255, 0.34);
   --pad: 72px;
@@ -120,11 +125,20 @@
 }
 
 /* retângulo amarelo atrás da palavra-chave — nunca texto branco sobre amarelo */
+/* Faixa de marca-texto, não caixa.
+   Pintar o fundo de um `inline` cobre a caixa da fonte inteira — na Nunito,
+   1,21em de altura —, e numa capa de 92px isso vira um bloco. Aqui o amarelo é
+   um degradê de uma cor só, com altura e posição próprias: a faixa acompanha a
+   letra, o texto continua quebrando linha normalmente, e os valores saem de
+   brand.json → destaque, sem precisar mexer em CSS. */
 .slide .hl {
-  background: var(--amarelo);
   color: var(--tinta-destaque);
-  padding: 0.04em 0.18em 0.1em;
-  border-radius: 4px;
+  padding: 0 var(--hl-x);
+  border-radius: var(--hl-raio);
+  background-image: linear-gradient(var(--amarelo), var(--amarelo));
+  background-repeat: no-repeat;
+  background-size: 100% var(--hl-altura);
+  background-position: 0 calc(50% + var(--hl-desce));
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
@@ -359,6 +373,7 @@
 .slide .cta-caixa .hl,
 .slide .passos .n .hl {
   background: transparent;
+  background-image: none;
   color: inherit;
   padding: 0;
   border-radius: 0;

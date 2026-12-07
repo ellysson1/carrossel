@@ -407,8 +407,15 @@
     var alinha = ALINHAMENTOS.indexOf(slide.alinhamento) >= 0 ? slide.alinhamento : (tipo === "capa" ? "centro" : "esquerda");
     var classes = ["slide", "tipo-" + tipo, "fundo-" + fundo, "alinha-" + alinha].concat(temFoto ? ["tem-foto"] : []);
 
-    var paleta = paletaDoSlide(slide, HEX_FUNDO[fundo] || HEX_FUNDO.escuro);
-    var estilo = paleta ? ' style="' + Object.keys(paleta).map(function (k) { return k + ":" + paleta[k]; }).join(";") + '"' : "";
+    var paleta = paletaDoSlide(slide, HEX_FUNDO[fundo] || HEX_FUNDO.escuro) || {};
+    // folga do destaque amarelo: brand.json manda, sem precisar editar CSS
+    var d = o.destaque || {};
+    if (d.x) paleta["--hl-x"] = d.x;
+    if (d.altura) paleta["--hl-altura"] = d.altura;
+    if (d.desce) paleta["--hl-desce"] = d.desce;
+    if (d.raio) paleta["--hl-raio"] = d.raio;
+    var chaves = Object.keys(paleta);
+    var estilo = chaves.length ? ' style="' + chaves.map(function (k) { return k + ":" + paleta[k]; }).join(";") + '"' : "";
     var pos = posicoesValidas(slide.posicoes);
     var posAttr = pos ? " data-posicoes='" + esc(JSON.stringify(pos)).replace(/'/g, "&#39;") + "'" : "";
 
