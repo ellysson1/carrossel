@@ -14,8 +14,8 @@
   --tinta-clara: #2A1F00;
 
   --hl-x: 0.06em;       /* folga lateral do destaque */
-  --hl-altura: 0.64em;  /* altura da faixa de marcação */
-  --hl-desce: 0.08em;   /* quanto a faixa desce em relação ao centro */
+  --hl-altura: 0.59em;  /* faixa da palavra baixa (aeos): x-alto 0,48em + folga */
+  --hl-desce: 0.10em;   /* centro da faixa em relação ao centro da caixa */
   --hl-raio: 3px;
 
   --trilho: rgba(255, 255, 255, 0.14);
@@ -132,23 +132,28 @@
    letra, o texto continua quebrando linha normalmente, e os valores saem de
    brand.json → destaque, sem precisar mexer em CSS. */
 .slide .hl {
+  --hl-mais-cima: 0em;   /* a palavra tem maiúscula, acento ou letra alta */
+  --hl-mais-baixo: 0em;  /* a palavra tem rabo abaixo da linha */
+  --hl-extra: 0em;       /* ajuste manual do autor, no app */
+
   color: var(--tinta-destaque);
   padding: 0 var(--hl-x);
   border-radius: var(--hl-raio);
   background-image: linear-gradient(var(--amarelo), var(--amarelo));
   background-repeat: no-repeat;
-  background-size: 100% var(--hl-altura);
-  background-position: 0 calc(50% + var(--hl-desce));
+  background-size: 100% calc(var(--hl-altura) + var(--hl-mais-cima) + var(--hl-mais-baixo) + var(--hl-extra));
+  background-position: 0 calc(50% + var(--hl-desce) - var(--hl-mais-cima) / 2 + var(--hl-mais-baixo) / 2);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
-/* Palavra com rabo (g, j, p, q, y, ç): a faixa desce o suficiente para o
-   traço não ficar fora do amarelo — tinta escura em fundo escuro some. */
-.slide .hl.com-cauda {
-  background-size: 100% calc(var(--hl-altura) + 0.2em);
-  background-position: 0 calc(50% + var(--hl-desce) + 0.1em);
-}
+/* Medido na Nunito 900, por em: x-alto 0,48 · maiúscula 0,66 · acento, i, l
+   e ! 0,70 · rabo do p e do ç 0,22 abaixo da linha. Por isso a faixa cresce
+   só para o lado que a palavra pede: 0,21em acima quando há letra alta,
+   0,21em abaixo quando há rabo. Crescer dos dois lados sempre é o bloco que
+   estava aí antes; não crescer corta a letra. */
+.slide .hl.alta { --hl-mais-cima: 0.21em; }
+.slide .hl.com-cauda { --hl-mais-baixo: 0.21em; }
 
 .slide .forte { font-weight: 800; }
 

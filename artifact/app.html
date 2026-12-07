@@ -1703,10 +1703,11 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     salvar();
   }
 
-  // A faixa amarela atras da palavra: aqui o autor escolhe a espessura.
-  // Em em, nao em px, porque o mesmo valor serve para o titulo de 92px e
-  // para o texto de 44px — a marcacao acompanha a letra.
-  var MARCA_PADRAO = (brand.destaque && brand.destaque.altura) || "0.72em";
+  // A faixa amarela atras da palavra ja se mede sozinha: cresce para cima
+  // quando ha maiuscula ou acento, para baixo quando ha rabo. O cursor aqui
+  // e um ajuste em cima disso, nao um valor absoluto — por isso o zero se
+  // chama "automatica".
+  var AJUSTE = { min: -0.12, max: 0.30, passo: 0.02 };
 
   function numEm(v, queda) {
     var n = parseFloat(String(v == null ? "" : v).replace("em", ""));
@@ -1714,14 +1715,13 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
   }
 
   function linhaDaMarcacao(s) {
-    var padrao = numEm(MARCA_PADRAO, 0.72);
-    var atual = numEm(s.marcacao && s.marcacao.altura, padrao);
+    var atual = numEm(s.marcacao && s.marcacao.extra, 0);
 
     var wrap = document.createElement("div");
     wrap.className = "linha-cor";
     var rot = document.createElement("span");
     rot.className = "rotulo-cor";
-    rot.textContent = "Espessura da marcação";
+    rot.textContent = "Espessura da marca\u00e7\u00e3o";
     wrap.appendChild(rot);
 
     var grupo = document.createElement("div");
@@ -1729,29 +1729,31 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
 
     var faixa = document.createElement("input");
     faixa.type = "range";
-    faixa.min = "0.5";
-    faixa.max = "1.2";
-    faixa.step = "0.02";
+    faixa.min = String(AJUSTE.min);
+    faixa.max = String(AJUSTE.max);
+    faixa.step = String(AJUSTE.passo);
     faixa.value = String(atual);
     faixa.className = "cursor";
-    faixa.setAttribute("aria-label", "Espessura da faixa amarela atrás da palavra marcada");
+    faixa.setAttribute("aria-label", "Espessura da faixa amarela: mais fina \u00e0 esquerda, mais grossa \u00e0 direita");
 
     var lido = document.createElement("span");
     lido.className = "dica valor-cursor";
 
     function escrever(n, salvando) {
-      lido.textContent = Math.round(n * 100) + "%" + (Math.abs(n - padrao) < 0.005 ? " (padrão)" : "");
+      lido.textContent = Math.abs(n) < 0.005
+        ? "autom\u00e1tica"
+        : (n > 0 ? "+" : "\u2212") + Math.round(Math.abs(n) * 100) + "%";
       var m = Object.assign({}, s.marcacao);
-      if (Math.abs(n - padrao) < 0.005) delete m.altura;
-      else m.altura = n.toFixed(2) + "em";
+      if (Math.abs(n) < 0.005) delete m.extra;
+      else m.extra = n.toFixed(2) + "em";
       if (Object.keys(m).length) s.marcacao = m; else delete s.marcacao;
       atualizarPalco();
       if (salvando) { pintarEditor(); salvar(); }
     }
     escrever(atual, false);
 
-    faixa.oninput = function () { escrever(numEm(faixa.value, padrao), false); };
-    faixa.onchange = function () { escrever(numEm(faixa.value, padrao), true); };
+    faixa.oninput = function () { escrever(numEm(faixa.value, 0), false); };
+    faixa.onchange = function () { escrever(numEm(faixa.value, 0), true); };
 
     grupo.appendChild(faixa);
     grupo.appendChild(lido);
@@ -1759,8 +1761,8 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     var pad = document.createElement("button");
     pad.type = "button";
     pad.className = "btn fantasma pequeno";
-    pad.textContent = "Padrão";
-    pad.disabled = !(s.marcacao && s.marcacao.altura);
+    pad.textContent = "Autom\u00e1tica";
+    pad.disabled = Math.abs(atual) < 0.005;
     pad.onclick = function () { delete s.marcacao; atualizarPalco(); pintarEditor(); salvar(); };
     grupo.appendChild(pad);
 
@@ -1774,7 +1776,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     wrap.appendChild(grupo);
     var dica = document.createElement("span");
     dica.className = "dica";
-    dica.textContent = "A faixa fica atrás da palavra em **negrito amarelo**. Abaixo de 55% ela corta o topo das letras; acima de 100% vira caixa. Palavra com rabo (p, g, ç) ganha um pouco mais sozinha.";
+    dica.textContent = "A faixa j\u00e1 se ajusta \u00e0 palavra: sobe quando tem mai\u00fascula ou acento, desce quando tem rabo (p, g, \u00e7). O cursor s\u00f3 engrossa ou afina o resultado.";
     wrap.appendChild(dica);
     return wrap;
   }

@@ -26,12 +26,18 @@
   // Letras que descem abaixo da linha de base (e o til/cedilha que sobem).
   // A faixa de marcação só precisa ser alta onde a palavra pede: assim ela
   // fica fina em "nota" e ainda cobre o rabo do "p" em "preço".
-  var DESCE = /[gjpqy\u00e7\u00c7]/;
+  // Letra alta (maiuscula, digito, ascendente, acento, ! ?) e letra com rabo.
+  // Sem ç no primeiro grupo: ele é baixo, só desce.
+  var ALTA = /[A-Z0-9bdfhiklt!?()\[\]{}"'\/\\|\u00c0-\u00e6\u00e8-\u00ff]/;
+  var DESCE = /[gjpqy\u00e7\u00c7\u00fd\u00ff,;@]/;
 
   function rico(s) {
     return esc(s)
       .replace(/\*\*([^*]+)\*\*/g, function (_, dentro) {
-        return '<span class="hl' + (DESCE.test(dentro) ? " com-cauda" : "") + '">' + dentro + "</span>";
+        var c = "hl";
+        if (ALTA.test(dentro)) c += " alta";
+        if (DESCE.test(dentro)) c += " com-cauda";
+        return '<span class="' + c + '">' + dentro + "</span>";
       })
       .replace(/\*([^*]+)\*/g, '<span class="forte">$1</span>')
       .replace(/\n/g, "<br>");
@@ -198,7 +204,7 @@
    * slide pode ter título de 92px e texto de 44px e a marcação fica
    * proporcional nos dois. Fora de 0,5em a 1,2em não é marcação, é caixa.
    */
-  var MARCACAO = { altura: [0.5, 1.2], desce: [-0.2, 0.2], x: [0, 0.3] };
+  var MARCACAO = { altura: [0.4, 1.2], desce: [-0.2, 0.3], x: [0, 0.3], extra: [-0.2, 0.4] };
 
   function marcacaoValida(m) {
     if (!m || typeof m !== "object") return {};
@@ -442,6 +448,7 @@
     if (d.altura) paleta["--hl-altura"] = d.altura;
     if (d.desce) paleta["--hl-desce"] = d.desce;
     if (d.raio) paleta["--hl-raio"] = d.raio;
+    if (d.extra) paleta["--hl-extra"] = d.extra;
     var chaves = Object.keys(paleta);
     var estilo = chaves.length ? ' style="' + chaves.map(function (k) { return k + ":" + paleta[k]; }).join(";") + '"' : "";
     var pos = posicoesValidas(slide.posicoes);
