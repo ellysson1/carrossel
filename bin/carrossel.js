@@ -9,6 +9,20 @@ import { gerarCarrossel, gerarSlide, gerarRoteiro } from "../src/copy/gerar.js";
 import { gerarImagens, diagnostico, provedorAtual } from "../src/images/index.js";
 import { renderizarPNGs, escreverPreview, medirAjuste, avisoAjuste, abrirNavegador } from "../src/render.js";
 
+// O fetch do Node >= 22 ignora HTTPS_PROXY a menos que NODE_USE_ENV_PROXY esteja
+// ligada, e ela só é lida quando o processo nasce. Onde há proxy (sessão do
+// Claude na nuvem), o processo se reabre com ela ligada; no PC isso nunca roda.
+if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_USE_ENV_PROXY) {
+  const { spawnSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const r = spawnSync(
+    process.execPath,
+    [...process.execArgv, "--disable-warning=UNDICI-EHPA", fileURLToPath(import.meta.url), ...process.argv.slice(2)],
+    { stdio: "inherit", env: { ...process.env, NODE_USE_ENV_PROXY: "1" } }
+  );
+  process.exit(r.status ?? 1);
+}
+
 carregarEnv();
 
 // ── argumentos ───────────────────────────────────────────────────────────────

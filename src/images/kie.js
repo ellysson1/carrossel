@@ -73,7 +73,18 @@ export async function gerar({ prompt, aspect, extra, sinal, aoProgredir }) {
   const taskId = await criarTarefa({ prompt, aspect, extra, sinal });
   aoProgredir?.(`tarefa ${taskId}`);
   const urls = await esperarTarefa(taskId, { sinal, aoProgredir });
-  const r = await fetch(urls[0], { signal: sinal });
+  // A imagem não vem de api.kie.ai: vem de um CDN temporário. Em ambiente
+  // com lista de hosts liberados (sessão na nuvem), é esse endereço que
+  // precisa estar na lista — então o erro diz qual é.
+  let r;
+  try {
+    r = await fetch(urls[0], { signal: sinal });
+  } catch (e) {
+    if (e?.name === "AbortError") throw e;
+    let host = urls[0];
+    try { host = new URL(urls[0]).host; } catch {}
+    throw new Error(`Kie: a imagem foi gerada, mas o download de ${host} falhou (${e.message}). Se a rede tem lista de hosts liberados, inclua ${host}.`);
+  }
   if (!r.ok) throw new Error(`Kie: download da imagem falhou (${r.status})`);
   return Buffer.from(await r.arrayBuffer());
 }
