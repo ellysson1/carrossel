@@ -14,7 +14,7 @@
   --tinta-clara: #2A1F00;
 
   --hl-x: 0.06em;       /* folga lateral do destaque */
-  --hl-altura: 0.59em;  /* faixa da palavra baixa (aeos): x-alto 0,48em + folga */
+  --hl-altura: 0.61em;  /* faixa da palavra baixa (aeos): x-alto 0,511em + folga */
   --hl-desce: 0.10em;   /* centro da faixa em relação ao centro da caixa */
   --hl-raio: 3px;
   --hl-extra: 0em;      /* ajuste manual do autor; mora aqui, no slide, para
@@ -149,12 +149,16 @@
   -webkit-box-decoration-break: clone;
 }
 
-/* Medido na Nunito 900, por em: x-alto 0,48 · maiúscula 0,66 · acento, i, l
-   e ! 0,70 · rabo do p e do ç 0,22 abaixo da linha. Por isso a faixa cresce
-   só para o lado que a palavra pede: 0,21em acima quando há letra alta,
-   0,21em abaixo quando há rabo. Crescer dos dois lados sempre é o bloco que
-   estava aí antes; não crescer corta a letra. */
-.slide .hl.alta { --hl-mais-cima: 0.21em; }
+/* Medido na própria página, na Nunito 900, por em da letra: a caixa do
+   trecho tem 1,359em e a linha de base fica a 1,0em do topo dela. A tinta
+   sobe 0,511em na letra baixa (aeos), 0,717em na maiúscula e no l, 0,750em
+   no pingo do i, 0,761em no til; desce 0,207em no rabo do ç. Com 0,04em de
+   folga, a faixa precisa alcançar 0,80em acima da linha quando há letra
+   alta — era por isso que o pingo do i de "ciclo" ficava fora.
+
+   Por isso a faixa cresce só para o lado que a palavra pede. Crescer dos
+   dois lados sempre é o bloco que estava aí antes; não crescer corta. */
+.slide .hl.alta { --hl-mais-cima: 0.26em; }
 .slide .hl.com-cauda { --hl-mais-baixo: 0.21em; }
 
 .slide .forte { font-weight: 800; }
