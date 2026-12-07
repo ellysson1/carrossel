@@ -17,6 +17,9 @@
   --hl-altura: 0.59em;  /* faixa da palavra baixa (aeos): x-alto 0,48em + folga */
   --hl-desce: 0.10em;   /* centro da faixa em relação ao centro da caixa */
   --hl-raio: 3px;
+  --hl-extra: 0em;      /* ajuste manual do autor; mora aqui, no slide, para
+                           o motor poder sobrescrever por slide — declarar
+                           isto dentro de .hl anula o valor herdado */
 
   --trilho: rgba(255, 255, 255, 0.14);
   --preenche: rgba(255, 255, 255, 0.34);
@@ -134,7 +137,6 @@
 .slide .hl {
   --hl-mais-cima: 0em;   /* a palavra tem maiúscula, acento ou letra alta */
   --hl-mais-baixo: 0em;  /* a palavra tem rabo abaixo da linha */
-  --hl-extra: 0em;       /* ajuste manual do autor, no app */
 
   color: var(--tinta-destaque);
   padding: 0 var(--hl-x);
