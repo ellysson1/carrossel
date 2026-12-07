@@ -14,8 +14,8 @@
   --tinta-clara: #2A1F00;
 
   --hl-x: 0.06em;       /* folga lateral do destaque */
-  --hl-altura: 0.88em;  /* altura da faixa de marcação */
-  --hl-desce: 0.05em;   /* quanto a faixa desce em relação ao centro */
+  --hl-altura: 0.64em;  /* altura da faixa de marcação */
+  --hl-desce: 0.08em;   /* quanto a faixa desce em relação ao centro */
   --hl-raio: 3px;
 
   --trilho: rgba(255, 255, 255, 0.14);
@@ -141,6 +141,13 @@
   background-position: 0 calc(50% + var(--hl-desce));
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+/* Palavra com rabo (g, j, p, q, y, ç): a faixa desce o suficiente para o
+   traço não ficar fora do amarelo — tinta escura em fundo escuro some. */
+.slide .hl.com-cauda {
+  background-size: 100% calc(var(--hl-altura) + 0.2em);
+  background-position: 0 calc(50% + var(--hl-desce) + 0.1em);
 }
 
 .slide .forte { font-weight: 800; }

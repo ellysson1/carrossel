@@ -261,6 +261,8 @@ input[type="range"] { width: 100%; accent-color: var(--azul); }
 .linha-cor { display: flex; flex-direction: column; gap: 6px; }
 .rotulo-cor { font-size: 12px; font-weight: 800; color: var(--tinta); }
 .amostras { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cursor { flex: 1 1 140px; min-width: 120px; max-width: 220px; accent-color: var(--amarelo, #F5C842); height: 28px; }
+.valor-cursor { min-width: 78px; font-variant-numeric: tabular-nums; }
 .amostra {
   appearance: none; width: 32px; height: 32px; padding: 0; cursor: pointer;
   border-radius: 50%; border: 2px solid var(--borda); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
@@ -1701,6 +1703,82 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     salvar();
   }
 
+  // A faixa amarela atras da palavra: aqui o autor escolhe a espessura.
+  // Em em, nao em px, porque o mesmo valor serve para o titulo de 92px e
+  // para o texto de 44px — a marcacao acompanha a letra.
+  var MARCA_PADRAO = (brand.destaque && brand.destaque.altura) || "0.72em";
+
+  function numEm(v, queda) {
+    var n = parseFloat(String(v == null ? "" : v).replace("em", ""));
+    return isNaN(n) ? queda : n;
+  }
+
+  function linhaDaMarcacao(s) {
+    var padrao = numEm(MARCA_PADRAO, 0.72);
+    var atual = numEm(s.marcacao && s.marcacao.altura, padrao);
+
+    var wrap = document.createElement("div");
+    wrap.className = "linha-cor";
+    var rot = document.createElement("span");
+    rot.className = "rotulo-cor";
+    rot.textContent = "Espessura da marcação";
+    wrap.appendChild(rot);
+
+    var grupo = document.createElement("div");
+    grupo.className = "amostras";
+
+    var faixa = document.createElement("input");
+    faixa.type = "range";
+    faixa.min = "0.5";
+    faixa.max = "1.2";
+    faixa.step = "0.02";
+    faixa.value = String(atual);
+    faixa.className = "cursor";
+    faixa.setAttribute("aria-label", "Espessura da faixa amarela atrás da palavra marcada");
+
+    var lido = document.createElement("span");
+    lido.className = "dica valor-cursor";
+
+    function escrever(n, salvando) {
+      lido.textContent = Math.round(n * 100) + "%" + (Math.abs(n - padrao) < 0.005 ? " (padrão)" : "");
+      var m = Object.assign({}, s.marcacao);
+      if (Math.abs(n - padrao) < 0.005) delete m.altura;
+      else m.altura = n.toFixed(2) + "em";
+      if (Object.keys(m).length) s.marcacao = m; else delete s.marcacao;
+      atualizarPalco();
+      if (salvando) { pintarEditor(); salvar(); }
+    }
+    escrever(atual, false);
+
+    faixa.oninput = function () { escrever(numEm(faixa.value, padrao), false); };
+    faixa.onchange = function () { escrever(numEm(faixa.value, padrao), true); };
+
+    grupo.appendChild(faixa);
+    grupo.appendChild(lido);
+
+    var pad = document.createElement("button");
+    pad.type = "button";
+    pad.className = "btn fantasma pequeno";
+    pad.textContent = "Padrão";
+    pad.disabled = !(s.marcacao && s.marcacao.altura);
+    pad.onclick = function () { delete s.marcacao; atualizarPalco(); pintarEditor(); salvar(); };
+    grupo.appendChild(pad);
+
+    var todos = document.createElement("button");
+    todos.type = "button";
+    todos.className = "btn fantasma pequeno";
+    todos.textContent = "Em todos os slides";
+    todos.onclick = function () { aplicarATodos("marcacao", s.marcacao || null); };
+    grupo.appendChild(todos);
+
+    wrap.appendChild(grupo);
+    var dica = document.createElement("span");
+    dica.className = "dica";
+    dica.textContent = "A faixa fica atrás da palavra em **negrito amarelo**. Abaixo de 55% ela corta o topo das letras; acima de 100% vira caixa. Palavra com rabo (p, g, ç) ganha um pouco mais sozinha.";
+    wrap.appendChild(dica);
+    return wrap;
+  }
+
   function blocoAparencia(s) {
     var box = document.createElement("div");
     box.className = "campo bloco-aparencia";
@@ -1765,6 +1843,8 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     };
     linhaAl.appendChild(alTodos);
     box.appendChild(linhaAl);
+
+    box.appendChild(linhaDaMarcacao(s));
 
     // mover blocos
     var linhaMv = document.createElement("div");

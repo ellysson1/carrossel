@@ -137,8 +137,8 @@
   },
   "destaque": {
     "x": "0.06em",
-    "altura": "0.88em",
-    "desce": "0.05em",
+    "altura": "0.64em",
+    "desce": "0.08em",
     "raio": "3px",
     "nota": "Faixa de marcação atrás da palavra. altura e desce são em em, então acompanham o tamanho da letra: altura menor deixa a faixa mais fina; desce positivo empurra para baixo."
   }

@@ -23,9 +23,16 @@
   }
 
   /** Escapa e aplica a marcação inline da marca. */
+  // Letras que descem abaixo da linha de base (e o til/cedilha que sobem).
+  // A faixa de marcação só precisa ser alta onde a palavra pede: assim ela
+  // fica fina em "nota" e ainda cobre o rabo do "p" em "preço".
+  var DESCE = /[gjpqy\u00e7\u00c7]/;
+
   function rico(s) {
     return esc(s)
-      .replace(/\*\*([^*]+)\*\*/g, '<span class="hl">$1</span>')
+      .replace(/\*\*([^*]+)\*\*/g, function (_, dentro) {
+        return '<span class="hl' + (DESCE.test(dentro) ? " com-cauda" : "") + '">' + dentro + "</span>";
+      })
       .replace(/\*([^*]+)\*/g, '<span class="forte">$1</span>')
       .replace(/\n/g, "<br>");
   }
@@ -183,6 +190,27 @@
       if (x || y) { fora[k] = { x: x, y: y }; algum = true; }
     });
     return algum ? fora : null;
+  }
+
+  /**
+   * Tamanho da faixa de marca-texto que o autor escolheu para o slide.
+   * Em em, porque a faixa tem de acompanhar o corpo da letra: o mesmo
+   * slide pode ter título de 92px e texto de 44px e a marcação fica
+   * proporcional nos dois. Fora de 0,5em a 1,2em não é marcação, é caixa.
+   */
+  var MARCACAO = { altura: [0.5, 1.2], desce: [-0.2, 0.2], x: [0, 0.3] };
+
+  function marcacaoValida(m) {
+    if (!m || typeof m !== "object") return {};
+    var fora = {};
+    Object.keys(MARCACAO).forEach(function (k) {
+      if (m[k] == null || m[k] === "") return;
+      var n = numero(String(m[k]).replace(/em$/, ""), NaN);
+      if (isNaN(n)) return;
+      var lim = MARCACAO[k];
+      fora[k] = Math.max(lim[0], Math.min(lim[1], n)).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + "em";
+    });
+    return fora;
   }
 
   /**
@@ -408,8 +436,8 @@
     var classes = ["slide", "tipo-" + tipo, "fundo-" + fundo, "alinha-" + alinha].concat(temFoto ? ["tem-foto"] : []);
 
     var paleta = paletaDoSlide(slide, HEX_FUNDO[fundo] || HEX_FUNDO.escuro) || {};
-    // folga do destaque amarelo: brand.json manda, sem precisar editar CSS
-    var d = o.destaque || {};
+    // folga do destaque amarelo: brand.json dá o padrão, o slide pode ajustar
+    var d = Object.assign({}, o.destaque || {}, marcacaoValida(slide.marcacao));
     if (d.x) paleta["--hl-x"] = d.x;
     if (d.altura) paleta["--hl-altura"] = d.altura;
     if (d.desce) paleta["--hl-desce"] = d.desce;
@@ -512,6 +540,8 @@
     tintaLegivel: tintaLegivel,
     hexValido: hexValido,
     HEX_FUNDO: HEX_FUNDO,
-    ALINHAMENTOS: ALINHAMENTOS
+    ALINHAMENTOS: ALINHAMENTOS,
+    MARCACAO: MARCACAO,
+    marcacaoValida: marcacaoValida
   };
 });
