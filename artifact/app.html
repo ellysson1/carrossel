@@ -2192,9 +2192,15 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
   }
 
   async function regerarSlide() {
-    if (!caps.sample || !estado.carrossel) return;
+    // No app local quem reescreve é a CLI, não a capacidade sample: exigir
+    // caps.sample aqui fazia o botão sair em silêncio justamente onde ele
+    // está habilitado. A condição tem de ser a mesma que habilita o botão.
+    if ((!caps.sample && !local) || !estado.carrossel) return;
     var i = estado.indice;
-    var alvo = $("estadoGeracao");
+    // O aviso vai para o cartão do deck, não para o de tema: o botão fica no
+    // editor, e no celular, em coluna única, "1 · Tema" está uma tela acima.
+    // Mensagem longe do dedo é o mesmo que mensagem nenhuma.
+    var alvo = $("lintSaida");
     mostrarEstado(alvo, "Reescrevendo o slide " + (i + 1) + "…", "");
     try {
       var novo;
@@ -2202,7 +2208,17 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
         var r = await rodarTarefa({ acao: "slide", pasta: pastaLocal, indice: i }, mostrarAndamento(alvo));
         novo = r.carrossel.slides[i];
       } else {
-        novo = await caps.sample.json(P.slide(brand, estado.carrossel, i, null), { cache: false, modelTier: "default" });
+        // Sem relógio, uma resposta que nunca chega deixa o botão em
+        // "Reescrevendo…" para sempre: nem termina, nem avisa. Aqui a espera
+        // tem fim e o fim tem recado.
+        var ctl = new AbortController();
+        var relogio = setTimeout(function () { ctl.abort(); }, 90000);
+        try {
+          novo = await caps.sample.json(P.slide(brand, estado.carrossel, i, null),
+            { cache: false, modelTier: "default", signal: ctl.signal });
+        } finally {
+          clearTimeout(relogio);
+        }
       }
       if (!novo.tipo) novo.tipo = estado.carrossel.slides[i].tipo;
       if (estado.carrossel.slides[i].imagem && !novo.imagem) novo.imagem = estado.carrossel.slides[i].imagem;
@@ -2215,7 +2231,9 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
       mostrarEstado(alvo, "Slide " + (i + 1) + " reescrito.", "ok");
       await salvar();
     } catch (e) {
-      mostrarEstado(alvo, copiaDoErro(e), "erro");
+      mostrarEstado(alvo, e && e.code === "cancelled"
+        ? "O Claude não respondeu em 90 segundos. Tente de novo; se insistir, escreva o slide à mão aqui no editor."
+        : copiaDoErro(e), "erro");
     }
   }
 
