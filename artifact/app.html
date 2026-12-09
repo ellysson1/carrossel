@@ -398,6 +398,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
             <h2 style="margin:0" id="tituloDeck">2 · Revisar</h2>
             <div class="linha" style="flex:0 0 auto">
               <button class="btn fantasma pequeno" id="btnImagens" type="button" hidden>Gerar as imagens que faltam</button>
+              <button class="btn fantasma pequeno" id="btnNuvem" type="button" hidden>Gerar imagens na nuvem</button>
               <button class="btn fantasma pequeno" id="btnPedir" type="button" hidden>Pedir imagens no PC</button>
               <button class="btn fantasma pequeno" id="btnMandar" type="button" hidden>Mandar para o celular</button>
               <button class="btn fantasma pequeno icone" id="btnDesfazer" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button>
@@ -2422,6 +2423,132 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     }
   };
 
+  // ── gerar imagem sem PC ──────────────────────────────────────────────────
+  //
+  // A página não alcança a Kie, e a chave não pode morar aqui dentro: quem
+  // abre o link leria. Então ela faz outra coisa — grava o pedido na fila e
+  // aciona uma tarefa parada na conta, que sobe uma sessão, chama a Kie e
+  // devolve as imagens já guardadas no acervo deste artefato. O endereço que
+  // volta é /_blob/..., da mesma origem, então a exportação .zip continua
+  // funcionando. Leva de um a três minutos: o tempo da sessão subir.
+
+  var SRV_CCR = "Claude Code Remote";
+  var pararDeEscutar = null;
+
+  function faltamImagens(c) {
+    return (c.slides || []).filter(function (s) {
+      return s.imagem && s.imagem.prompt && !s.imagem.url && !s.imagem.dataUrl && !s.imagem.arquivo;
+    }).length;
+  }
+
+  // Só aplica onde o slide local ainda está sem imagem: se você mexeu no
+  // carrossel enquanto a sessão rodava, o que você fez vale mais.
+  function aplicarImagensDoPedido(entregue) {
+    var meus = estado.carrossel.slides || [];
+    var deles = (entregue && entregue.slides) || [];
+    var n = 0;
+    for (var i = 0; i < meus.length && i < deles.length; i++) {
+      var a = meus[i], b = deles[i];
+      if (!a.imagem || !a.imagem.prompt || a.imagem.url || a.imagem.dataUrl) continue;
+      if (!b.imagem || !b.imagem.url) continue;
+      a.imagem = Object.assign({}, a.imagem, { url: b.imagem.url });
+      n++;
+    }
+    if (n) { pintarTudo(); salvar(); }
+    return n;
+  }
+
+  function escutarPedido(id, alvo) {
+    if (pararDeEscutar) { try { pararDeEscutar(); } catch (e) {} pararDeEscutar = null; }
+    var desde = Date.now();
+    try {
+      pararDeEscutar = caps.db.doc("pedidos/" + id).onSnapshot(function (doc) {
+        var d = (doc && doc.data && doc.data()) || null;
+        if (!d) return;
+        if (d.status === "pronto") {
+          var n = aplicarImagensDoPedido(d.carrossel);
+          mostrarEstado(alvo, n
+            ? n + (n > 1 ? " imagens chegaram" : " imagem chegou") + " e já estão nos slides."
+            : "A sessão terminou, mas nenhum slide ficou sem imagem para receber.", "ok");
+          $("btnNuvem").disabled = false;
+          if (pararDeEscutar) { pararDeEscutar(); pararDeEscutar = null; }
+        } else if (d.status === "erro") {
+          aplicarImagensDoPedido(d.carrossel);
+          mostrarEstado(alvo, "A sessão não conseguiu: " + (d.observacao || "sem detalhe") +
+            " O pedido continua na fila; dá para tentar de novo.", "erro");
+          $("btnNuvem").disabled = false;
+          if (pararDeEscutar) { pararDeEscutar(); pararDeEscutar = null; }
+        } else {
+          var seg = Math.round((Date.now() - desde) / 1000);
+          mostrarEstado(alvo, "Gerando na nuvem… (" + seg + "s) Pode fechar a página: o resultado fica salvo.", "");
+        }
+      });
+    } catch (e) {
+      mostrarEstado(alvo, "Pedido na fila. Esta visualização não consegue acompanhar sozinha — reabra a página daqui a pouco.", "alerta");
+      $("btnNuvem").disabled = false;
+    }
+  }
+
+  function recadoDoDisparo(e) {
+    var c = (e && e.code) || "";
+    if (c === "server_not_connected" || c === "not_in_manifest")
+      return "O pedido ficou na fila, mas esta página não pode acionar a tarefa sozinha. Peça ao Claude: “processa os pedidos”.";
+    if (c === "needs_reauth")
+      return "O pedido ficou na fila. Reconecte o Claude Code Remote em Configurações → Conectores e tente de novo.";
+    if (c === "selection_required")
+      return "O pedido ficou na fila. Você tem mais de um Claude Code Remote conectado: escolha um e tente de novo.";
+    if (c === "blocked_by_policy" || c === "approval_required")
+      return "O pedido ficou na fila, mas a política da conta não deixa esta página acionar a tarefa. Peça ao Claude: “processa os pedidos”.";
+    return "O pedido ficou na fila, mas o disparo falhou (" + (c || "sem código") + "). Peça ao Claude: “processa os pedidos”.";
+  }
+
+  $("btnNuvem").onclick = async function () {
+    var alvo = $("lintSaida");
+    if (!caps.db) { mostrarEstado(alvo, "Esta visualização não alcança a fila de pedidos.", "alerta"); return; }
+    var faltam = faltamImagens(estado.carrossel);
+    if (!faltam) { mostrarEstado(alvo, "Nenhum slide está esperando imagem.", "ok"); return; }
+
+    $("btnNuvem").disabled = true;
+    var tema = (estado.carrossel.meta || {}).tema || "sem tema";
+    var id = null;
+    try {
+      mostrarEstado(alvo, "Guardando o pedido…", "");
+      var ref = await caps.db.collection("pedidos").add({
+        criadoEm: Date.now(),
+        tema: tema,
+        status: "pendente",
+        origem: "app",
+        carrossel: carrosselParaPedido(estado.carrossel)
+      });
+      id = ref && ref.id;
+    } catch (e) {
+      mostrarEstado(alvo, "Não consegui guardar o pedido: " + ((e && e.message) || "erro desconhecido"), "erro");
+      $("btnNuvem").disabled = false;
+      return;
+    }
+
+    // A fila já tem o pedido: a partir daqui nada se perde, mesmo se o
+    // disparo falhar — por isso escutamos antes de acionar.
+    escutarPedido(id, alvo);
+
+    if (!caps.mcp || !PONTE.tarefaImagens) {
+      mostrarEstado(alvo, "Pedido na fila. Peça ao Claude: “processa os pedidos”.", "alerta");
+      $("btnNuvem").disabled = false;
+      return;
+    }
+    try {
+      mostrarEstado(alvo, "Acionando a tarefa que gera as imagens…", "");
+      await caps.mcp.callTool(SRV_CCR, "fire_trigger", {
+        trigger_id: PONTE.tarefaImagens,
+        text: "Pedido vindo do app, doc_id \"" + id + "\" na collection pedidos. Atenda-o."
+      });
+      mostrarEstado(alvo, "Gerando na nuvem… Pode fechar a página: o resultado fica salvo.", "");
+    } catch (e) {
+      mostrarEstado(alvo, recadoDoDisparo(e), "alerta");
+      $("btnNuvem").disabled = false;
+    }
+  };
+
   function idSeguro(nome) { return String(nome).replace(/[^A-Za-z0-9_\-.~:@+]/g, "_").slice(0, 200); }
 
   function blobDeBase64(b64, tipo) {
@@ -2794,7 +2921,9 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     if (!caps.sample) {
       mostrarEstado($("estadoGeracao"), "A geração pelo Claude não está disponível nesta visualização. A página segue funcionando como diagramador: cole o JSON logo abaixo.", "alerta");
     }
-    $("btnPedir").hidden = !(caps.mcp && PONTE.drivePedidos);
+    $("btnNuvem").hidden = !(caps.db && PONTE.tarefaImagens);
+    // a rota do Drive só interessa quando a da nuvem não existe
+    $("btnPedir").hidden = !(caps.mcp && PONTE.drivePedidos) || !$("btnNuvem").hidden;
     $("btnTrazerPC").hidden = !(caps.mcp && PONTE.onedriveBase && caps.db && caps.assets);
     if (caps.db) {
       try {

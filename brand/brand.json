@@ -133,7 +133,8 @@
   "ponte": {
     "drivePedidos": "13hcwp6g0MQFKv0t2kpOOoK2bdt7Wxqrk",
     "driveProcessados": "1pnEbbTTBtVxHTlcXjK31NVvRuNW9vSrG",
-    "nota": "Pedidos do celular chegam nesta pasta do Google Drive; o PC devolve pelo OneDrive (out/_entregas)."
+    "tarefaImagens": "trig_01HxEwFhKw5rgxfv3rQzrgSe",
+    "nota": "Pedidos do celular chegam nesta pasta do Google Drive; o PC devolve pelo OneDrive (out/_entregas). tarefaImagens é a tarefa parada que gera as imagens na nuvem: o app a aciona pelo conector Claude Code Remote."
   },
   "destaque": {
     "x": "0.06em",
