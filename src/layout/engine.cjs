@@ -31,8 +31,24 @@
   var ALTA = /[A-Z0-9bdfhiklt!?()\[\]{}"'\/\\|\u00c0-\u00e6\u00e8-\u00ff]/;
   var DESCE = /[gjpqy\u00e7\u00c7\u00fd\u00ff,;@]/;
 
+  // Cor de um trecho escolhido pelo autor: [[#E8590C|palavra]]. Os colchetes
+  // duplos não aparecem no texto da marca, e o pipe separa cor de conteúdo.
+  // A cor passa pelo mesmo crivo das outras: se não se lê no fundo do slide,
+  // o motor troca pela tinta que se lê — escolha é do autor, legibilidade não.
+  var COR_TRECHO = /\[\[(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})\|([^\]]*)\]\]/g;
+
+  // Fundo do slide que está sendo desenhado agora. renderSlide escreve aqui
+  // antes de chamar rico(); a renderização é síncrona, ninguém entrelaça.
+  var fundoEmUso = null;
+
   function rico(s) {
     return esc(s)
+      .replace(COR_TRECHO, function (_, cor, dentro) {
+        var escolhida = hexValido(cor);
+        if (!escolhida) return dentro;
+        var usada = fundoEmUso ? tintaLegivel(escolhida, fundoEmUso) : escolhida;
+        return '<span class="tinta" style="color:' + usada + '">' + dentro + "</span>";
+      })
       .replace(/\*\*([^*]+)\*\*/g, function (_, dentro) {
         var c = "hl";
         if (ALTA.test(dentro)) c += " alta";
@@ -45,7 +61,9 @@
 
   /** Texto puro (sem marcação) — para contagem de palavras e lint. */
   function limpo(s) {
-    return String(s == null ? "" : s).replace(/\*/g, "");
+    return String(s == null ? "" : s)
+      .replace(/\[\[(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})\|([^\]]*)\]\]/g, "$1")
+      .replace(/\*/g, "");
   }
 
   /**
@@ -136,6 +154,27 @@
   }
 
   /**
+   * Cinza é proibido na marca, e a razão de contraste não pega isso: um
+   * cinza médio passa de 4,5:1 sobre o marinho e mesmo assim lê mal — some
+   * na tela do celular, no feed, na foto do story. Aqui "cinza" é cor de
+   * pouca cor: a distância entre o canal mais forte e o mais fraco é curta.
+   * Branco e preto não são cinza (não têm o que desbotar); o que cai na
+   * regra é o meio do caminho, justamente o que o olho perde.
+   */
+  function semCor(h) {
+    var c = rgb(h);
+    if (!c) return false;
+    var cromo = Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
+    var l = luminancia(h);
+    return cromo < 60 && l > 0.05 && l < 0.72;
+  }
+
+  /** Fundo escuro o bastante para o cinza sumir nele. */
+  function fundoEscuro(h) {
+    return luminancia(h) < 0.25;
+  }
+
+  /**
    * A tinta para o fundo: a da marca primeiro — marinho no claro, branco no
    * escuro — desde que passe de 4,5:1. Só se nenhuma passar, a de maior contraste.
    */
@@ -148,7 +187,10 @@
   /** A cor pedida, se ela se lê sobre o fundo; senão a melhor tinta. */
   function tintaLegivel(pedida, fundo, minimo) {
     var p = hexValido(pedida);
-    return p && contraste(p, fundo) >= (minimo || 4.5) ? p : melhorTinta(fundo);
+    if (!p) return melhorTinta(fundo);
+    if (contraste(p, fundo) < (minimo || 4.5)) return melhorTinta(fundo);
+    if (semCor(p) && fundoEscuro(fundo)) return melhorTinta(fundo);  // cinza no escuro, nunca
+    return p;
   }
 
   function rgba(h, a) {
@@ -439,9 +481,22 @@
     var temFoto = tipo === "cta" && ctx.imagem(slide.imagem);
     // capa nasce centralizada (selo e título no eixo); o resto, à esquerda
     var alinha = ALINHAMENTOS.indexOf(slide.alinhamento) >= 0 ? slide.alinhamento : (tipo === "capa" ? "centro" : "esquerda");
-    var classes = ["slide", "tipo-" + tipo, "fundo-" + fundo, "alinha-" + alinha].concat(temFoto ? ["tem-foto"] : []);
+    // A classe fundo-* carrega o jogo de tokens claro/escuro: trilho e
+    // preenchimento das barras, acento, caixa do numero grande. Quando o autor
+    // troca a cor de fundo, a classe tem de acompanhar, senao o slide fica com
+    // os tokens do fundo antigo — trilho escuro sobre fundo escuro some, e foi
+    // assim que nasceu um slide ilegivel. A capa com foto fica de fora: a
+    // classe fundo-foto tambem traz a sombra que segura o cabecalho.
+    var corPropria = hexValido(slide.cores && slide.cores.fundo);
+    var classeFundo = corPropria && fundo !== "foto"
+      ? (luminancia(corPropria) > 0.3 ? "claro" : "escuro")
+      : fundo;
+    var classes = ["slide", "tipo-" + tipo, "fundo-" + classeFundo, "alinha-" + alinha].concat(temFoto ? ["tem-foto"] : []);
 
-    var paleta = paletaDoSlide(slide, HEX_FUNDO[fundo] || HEX_FUNDO.escuro) || {};
+    var hexFundo = HEX_FUNDO[fundo] || HEX_FUNDO.escuro;
+    var paleta = paletaDoSlide(slide, hexFundo) || {};
+    // o fundo que vale para a cor de trecho: o próprio do slide, se houver
+    fundoEmUso = hexValido(slide.cores && slide.cores.fundo) || hexFundo;
     // folga do destaque amarelo: brand.json dá o padrão, o slide pode ajustar
     var d = Object.assign({}, o.destaque || {}, marcacaoValida(slide.marcacao));
     if (d.x) paleta["--hl-x"] = d.x;
@@ -535,6 +590,7 @@
     FUNDOS: FUNDOS,
     esc: esc,
     rico: rico,
+    COR_TRECHO: COR_TRECHO,
     limpo: limpo,
     planoDeFundos: planoDeFundos,
     renderSlide: renderSlide,
@@ -546,6 +602,8 @@
     melhorTinta: melhorTinta,
     tintaLegivel: tintaLegivel,
     hexValido: hexValido,
+    semCor: semCor,
+    fundoEscuro: fundoEscuro,
     HEX_FUNDO: HEX_FUNDO,
     ALINHAMENTOS: ALINHAMENTOS,
     MARCACAO: MARCACAO,

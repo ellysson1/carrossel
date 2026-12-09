@@ -181,6 +181,14 @@ input[type="range"] { width: 100%; accent-color: var(--azul); }
 .barra-texto button:hover { background: var(--superficie-2); }
 .barra-texto .amarelo { background: var(--ambar); color: #2A1F00; }
 .barra-texto .amarelo:hover { filter: brightness(0.95); background: var(--ambar); }
+.barra-texto .separador { width: 1px; align-self: stretch; background: var(--borda); margin: 2px 2px; }
+.cores-trecho { display: flex; gap: 3px; align-items: center; }
+.cores-trecho button {
+  width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  border: 2px solid var(--borda); cursor: pointer;
+}
+.cores-trecho button:disabled { cursor: not-allowed; opacity: .3; }
+.cores-trecho input[type="color"] { width: 26px; height: 22px; padding: 0; border: 1px solid var(--borda); border-radius: 6px; background: none; cursor: pointer; }
 
 /* a foto do palco se arrasta; touch-action none para o dedo não rolar a página */
 #molduraPalco [data-enquadravel] { cursor: grab; touch-action: none; }
@@ -511,6 +519,8 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
   <button type="button" class="amarelo" data-marca="amarelo" title="Retângulo amarelo">Amarelo</button>
   <button type="button" data-marca="negrito" title="Negrito"><b>Negrito</b></button>
   <button type="button" data-marca="limpar" title="Tirar a marcação">Limpar</button>
+  <span class="separador" aria-hidden="true"></span>
+  <span class="cores-trecho" id="coresTrecho"></span>
 </div>
 
 <div id="exportacao" aria-hidden="true"></div>
@@ -1378,6 +1388,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     if (!el) { barraTexto.hidden = true; return; }
     var r = window.getSelection().getRangeAt(0).getBoundingClientRect();
     if (!r.width && !r.height) { barraTexto.hidden = true; return; }
+    conferirCores();
     barraTexto.hidden = false;
     var larg = barraTexto.offsetWidth || 200;
     var x = Math.min(Math.max(r.left + r.width / 2, larg / 2 + 8), window.innerWidth - larg / 2 - 8);
@@ -1398,22 +1409,92 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
   window.addEventListener("scroll", agendarBarra, true);
   window.addEventListener("resize", agendarBarra);
 
+  // Tira qualquer marcação do trecho: asteriscos e cor.
+  function semMarcas(t) {
+    return String(t)
+      .replace(/\[\[(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})\|([^\]]*)\]\]/g, "$1")
+      .replace(/\*/g, "");
+  }
+
+  function trocarSelecao(novo, el) {
+    document.execCommand("insertText", false, novo);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    barraTexto.hidden = true;
+  }
+
   function aplicarMarca(tipo) {
     var el = campoComSelecao();
     if (!el) return;
     var txt = window.getSelection().toString();
     var esq = (txt.match(/^\s*/) || [""])[0];
     var dir = (txt.match(/\s*$/) || [""])[0];
-    var miolo = txt.replace(/\*/g, "").trim();
+    var miolo = semMarcas(txt).trim();
     var novo;
-    if (tipo === "limpar" || !miolo) novo = txt.replace(/\*/g, "");
+    if (tipo === "limpar" || !miolo) novo = semMarcas(txt);
     else {
       var m = tipo === "amarelo" ? "**" : "*";
       novo = esq + m + miolo + m + dir;
     }
-    document.execCommand("insertText", false, novo);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    barraTexto.hidden = true;
+    trocarSelecao(novo, el);
+  }
+
+  // ── cor de um trecho ─────────────────────────────────────────────────────
+  //
+  // O painel de aparência pinta o slide inteiro; aqui a cor vale só para o
+  // que está selecionado. Sai como [[#E8590C|palavra]] no texto, e o motor
+  // ainda passa a escolha pelo crivo de legibilidade: cor que não se lê no
+  // fundo é trocada na hora de desenhar, e cinza em fundo escuro é proibido.
+
+  function fundoDaVez() {
+    var s = (estado.carrossel && estado.carrossel.slides || [])[estado.indice];
+    return s ? fundoEfetivo(s, estado.indice) : "#0D2B5E";
+  }
+
+  function aplicarCor(hex) {
+    var el = campoComSelecao();
+    if (!el) return;
+    var txt = window.getSelection().toString();
+    var esq = (txt.match(/^\s*/) || [""])[0];
+    var dir = (txt.match(/\s*$/) || [""])[0];
+    var miolo = semMarcas(txt).trim();
+    if (!miolo) return;
+    trocarSelecao(esq + "[[" + hex.toUpperCase() + "|" + miolo + "]]" + dir, el);
+  }
+
+  function montarCores() {
+    var caixa = $("coresTrecho");
+    if (!caixa || caixa.childNodes.length) return;
+    (typeof CORES_MARCA !== "undefined" ? CORES_MARCA : []).forEach(function (par) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.style.background = par[0];
+      b.setAttribute("data-cor", par[0]);
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      b.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+      b.addEventListener("click", function () { aplicarCor(par[0]); });
+      caixa.appendChild(b);
+    });
+    var livre = document.createElement("input");
+    livre.type = "color";
+    livre.value = "#E8590C";
+    livre.title = "Outra cor para o trecho";
+    livre.setAttribute("aria-label", "Outra cor para o trecho selecionado");
+    livre.addEventListener("input", function (e) { e.stopPropagation(); });
+    livre.addEventListener("change", function () { aplicarCor(livre.value); });
+    caixa.appendChild(livre);
+  }
+
+  // A amostra que não se lê no fundo deste slide não fica clicável: a escolha
+  // é do autor, a legibilidade não — e aqui a escolha ruim já nasce barrada.
+  function conferirCores() {
+    montarCores();
+    var fundo = fundoDaVez();
+    Array.prototype.forEach.call($("coresTrecho").querySelectorAll("button"), function (b) {
+      var c = b.getAttribute("data-cor");
+      var ruim = L.contraste(c, fundo) < 4.5 || (L.semCor && L.semCor(c) && L.fundoEscuro(fundo));
+      b.disabled = ruim;
+      b.title = ruim ? c + " não se lê neste fundo" : "Pintar o trecho de " + c;
+    });
   }
 
   Array.prototype.forEach.call(barraTexto.querySelectorAll("button"), function (b) {
