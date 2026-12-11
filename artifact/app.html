@@ -1076,7 +1076,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
             prompt: prompt.value,
             provedor: provedorEscolhido()
           }, mostrarAndamento(alvo));
-          estado.carrossel = r.carrossel;
+          estado.carrossel = copiaProfunda(r.carrossel);
           pintarTudo();
           $("fluxo").hidden = true;
           mostrarEstado(alvo, "Imagem do slide " + (estado.indice + 1) + " trocada.", "ok");
@@ -1132,7 +1132,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
               method: "POST",
               body: JSON.stringify({ pasta: pastaLocal, indice: estado.indice, dados: String(leitorLocal.result) })
             });
-            estado.carrossel = r.carrossel;
+            estado.carrossel = copiaProfunda(r.carrossel);
             pintarTudo();
           } catch (e) {
             mostrarEstado($("estadoExport"), "Não deu para salvar a imagem: " + e.message, "erro");
@@ -1256,7 +1256,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
           exigeCredito: r.exigeCredito
         })
       });
-      estado.carrossel = resp.carrossel;
+      estado.carrossel = copiaProfunda(resp.carrossel);
       $("busca").hidden = true;
       pintarTudo();
       mostrarEstado($("lintSaida"),
@@ -1296,6 +1296,10 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
 
   var edicoes = { pilha: [], pos: -1, aplicando: false, limite: 80 };
 
+  // O que a base do artefato devolve vem congelado, e o app edita o carrossel
+  // o tempo todo: trocar um slide, pintar uma palavra, mover um bloco. Sem
+  // copiar na entrada, a primeira edição estoura com "Cannot assign to read
+  // only property". Copiar aqui resolve para todas de uma vez.
   function copiaProfunda(o) { return JSON.parse(JSON.stringify(o)); }
 
   function iniciarEdicoes() {
@@ -2171,7 +2175,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
         });
       }
       c.meta = Object.assign({ tema: opcoes.tema, tipo: opcoes.tipo, palavraCta: opcoes.palavraCta }, c.meta || {});
-      estado.carrossel = c;
+      estado.carrossel = copiaProfunda(c);
       estado.indice = 0;
       estado.id = null;
       iniciarEdicoes();
@@ -2258,7 +2262,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     try {
       var c = JSON.parse($("colarJson").value);
       if (!c.slides || !c.slides.length) throw new Error("sem slides");
-      estado.carrossel = c;
+      estado.carrossel = copiaProfunda(c);
       estado.indice = 0;
       estado.id = null;
       iniciarEdicoes();
@@ -2321,7 +2325,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
       b.querySelector(".quando").textContent =
         quando.toLocaleDateString("pt-BR") + " · " + ((dados.carrossel && dados.carrossel.slides) || []).length + " slides";
       b.onclick = function () {
-        estado.carrossel = dados.carrossel;
+        estado.carrossel = copiaProfunda(dados.carrossel);
         estado.indice = 0;
         estado.id = d.id;
         iniciarEdicoes();
@@ -2347,7 +2351,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
       b.querySelector(".quando").textContent =
         new Date(item.atualizadoEm).toLocaleDateString("pt-BR") + " · " + item.slides + " slides" + (item.temPng ? " · PNG pronto" : "");
       b.onclick = async function () {
-        estado.carrossel = await api("/api/carrosseis/" + encodeURIComponent(item.pasta));
+        estado.carrossel = copiaProfunda(await api("/api/carrosseis/" + encodeURIComponent(item.pasta)));
         pastaLocal = item.pasta;
         estado.indice = 0;
         iniciarEdicoes();
@@ -2445,7 +2449,7 @@ input.amostra.livre { width: 40px; border-radius: 9px; background: none; }
     $("btnImagens").disabled = true;
     try {
       var r = await rodarTarefa({ acao: "imagens", pasta: pastaLocal, provedor: provedorEscolhido() }, mostrarAndamento(alvo));
-      estado.carrossel = r.carrossel;
+      estado.carrossel = copiaProfunda(r.carrossel);
       pintarTudo();
       $("fluxo").hidden = true;
       mostrarEstado(alvo, r.falhas && r.falhas.length
